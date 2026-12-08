@@ -1,0 +1,63 @@
+
+from pathlib import Path
+
+from app.config import PDF_INBOX_DIR
+from app.ingestion import (
+    ensure_ingestion_schema,
+    ingest_pdf,
+)
+
+
+def main():
+    print("=" * 60)
+    print("OFFLINE RAG - BATCH PDF INGESTION")
+    print("=" * 60)
+
+    ensure_ingestion_schema()
+
+    pdf_files = sorted(PDF_INBOX_DIR.glob("*.pdf"))
+
+    if not pdf_files:
+        print("Không tìm thấy PDF trong thư mục inbox.")
+        print(f"Thư mục: {PDF_INBOX_DIR}")
+        return
+
+    print(f"Tìm thấy {len(pdf_files)} PDF.\n")
+
+    success = 0
+    duplicate = 0
+    failed = 0
+
+    for index, pdf_path in enumerate(pdf_files, start=1):
+        print("-" * 60)
+        print(f"[{index}/{len(pdf_files)}] {pdf_path.name}")
+
+        try:
+            result = ingest_pdf(str(pdf_path))
+
+            print(f"Trạng thái: {result['status']}")
+            print(f"Document ID: {result['document_id']}")
+            print(result["message"])
+
+            if result["status"] == "indexed":
+                print(f"Số Chunk: {result['chunks']}")
+                success += 1
+
+            elif result["status"] == "duplicate":
+                duplicate += 1
+
+        except Exception as error:
+            print(f"LỖI: {error}")
+            failed += 1
+
+    print("\n" + "=" * 60)
+    print("KẾT QUẢ NHẬP TÀI LIỆU")
+    print("=" * 60)
+    print(f"Tổng số PDF: {len(pdf_files)}")
+    print(f"Nhập thành công: {success}")
+    print(f"Tài liệu trùng: {duplicate}")
+    print(f"Thất bại: {failed}")
+
+
+if __name__ == "__main__":
+    main()

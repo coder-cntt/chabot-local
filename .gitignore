@@ -1,0 +1,12 @@
+node_modules/
+dist/
+target/
+.env
+.venv
+*.onnx
+*.pt
+*.pth
+*.safetensors
+*.gguf
+*.bin
+*.ckpt
