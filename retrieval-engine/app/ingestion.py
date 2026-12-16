@@ -15,6 +15,12 @@ from app.text_cleaner import clean_text
 from app.chunker import chunk_pages
 from app.qdrant_store import get_qdrant_store
 
+class NoExtractableTextError(ValueError):
+    """PDF không có nội dung văn bản có thể trích xuất."""
+
+    def __init__(self, message, pages_without_text=None):
+        super().__init__(message)
+        self.pages_without_text = pages_without_text or []
 
 def calculate_file_hash(file_path):
     """Tính SHA256 theo từng khối dữ liệu."""
@@ -33,14 +39,25 @@ def calculate_file_hash(file_path):
     return sha256.hexdigest()
 
 
-def prepare_pdf_chunks(file_path):
-    """PDF -> Text -> Clean -> Chunks."""
+
+def prepare_pdf_chunks_with_report(file_path):
+    """
+    PDF -> Text -> Clean -> Chunks.
+
+    Không sử dụng OCR.
+
+    Trả về:
+        chunks: Danh sách chunks hợp lệ.
+        pages_without_text: Các trang không trích xuất được text.
+    """
 
     pages = extract_pdf(str(file_path))
 
     cleaned_pages = []
+    pages_without_text = []
 
     for page in pages:
+
         cleaned_text = clean_text(page["text"])
 
         if cleaned_text:
@@ -48,10 +65,16 @@ def prepare_pdf_chunks(file_path):
                 "page_number": page["page_number"],
                 "text": cleaned_text,
             })
+        else:
+            pages_without_text.append(
+                page["page_number"]
+            )
 
     if not cleaned_pages:
-        raise ValueError(
-            "Không tìm thấy nội dung văn bản hợp lệ trong PDF."
+        raise NoExtractableTextError(
+            "Không tìm thấy nội dung văn bản có thể trích xuất. "
+            "PDF có thể là tài liệu scan hoặc dạng hình ảnh.",
+            pages_without_text=pages_without_text,
         )
 
     chunks = chunk_pages(cleaned_pages)
@@ -60,6 +83,16 @@ def prepare_pdf_chunks(file_path):
         raise ValueError(
             "Không tạo được chunks từ tài liệu PDF."
         )
+
+    return chunks, pages_without_text
+
+
+def prepare_pdf_chunks(file_path):
+    """
+    Giữ tương thích với những nơi đang gọi hàm cũ.
+    """
+
+    chunks, _ = prepare_pdf_chunks_with_report(file_path)
 
     return chunks
 
@@ -97,6 +130,7 @@ def ingest_pdf(file_path):
             "message": "Tài liệu đã được lập chỉ mục trước đó."
         }
 
+    pages_without_text = []
     if existing:
         # Khôi phục quá trình lập chỉ mục bị lỗi hoặc gián đoạn
         document_id = existing["id"]
@@ -118,7 +152,9 @@ def ingest_pdf(file_path):
 
     else:
         # Xử lý PDF mới
-        chunks = prepare_pdf_chunks(path)
+        chunks, pages_without_text = (
+            prepare_pdf_chunks_with_report(path)
+        )
 
         document_id, chunks_for_qdrant = (
             insert_document_with_chunks(
@@ -150,6 +186,7 @@ def ingest_pdf(file_path):
             "chunk_count": len(chunks_for_qdrant),
             "vector_count": vector_count,
             "status": "indexed",
+            "pages_without_text": pages_without_text,
             "message": "Lập chỉ mục thành công."
         }
 
@@ -201,6 +238,22 @@ def ingest_pdf_folder(folder_path):
                 f"Vectors: {result.get('vector_count', 0)}"
             )
 
+
+        except NoExtractableTextError as error:
+            error_result = {
+                "filename": pdf_path.name,
+                "status": "needs_ocr",
+                "pages_without_text": error.pages_without_text,
+                "message": str(error),
+            }
+
+            results.append(error_result)
+
+            print(
+                "BỎ QUA: Không có text để lập chỉ mục. "
+                f"Trang: {error.pages_without_text}"
+            )
+
         except Exception as error:
             error_result = {
                 "filename": pdf_path.name,
@@ -211,6 +264,7 @@ def ingest_pdf_folder(folder_path):
             results.append(error_result)
 
             print(f"LỖI: {error}")
+
 
     successful = sum(
         1 for item in results
