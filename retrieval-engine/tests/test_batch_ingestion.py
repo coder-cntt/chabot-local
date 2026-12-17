@@ -1,11 +1,7 @@
 
-from pathlib import Path
-
 from app.config import PDF_INBOX_DIR
-from app.ingestion import (
-    ensure_ingestion_schema,
-    ingest_pdf,
-)
+from app.db import initialize_database
+from app.ingestion import ingest_pdf
 
 
 def main():
@@ -13,7 +9,7 @@ def main():
     print("OFFLINE RAG - BATCH PDF INGESTION")
     print("=" * 60)
 
-    ensure_ingestion_schema()
+    initialize_database()
 
     pdf_files = sorted(PDF_INBOX_DIR.glob("*.pdf"))
 
@@ -25,7 +21,7 @@ def main():
     print(f"Tìm thấy {len(pdf_files)} PDF.\n")
 
     success = 0
-    duplicate = 0
+    skipped = 0
     failed = 0
 
     for index, pdf_path in enumerate(pdf_files, start=1):
@@ -40,11 +36,16 @@ def main():
             print(result["message"])
 
             if result["status"] == "indexed":
-                print(f"Số Chunk: {result['chunks']}")
+                print(
+                    f"Số Chunk: {result.get('chunk_count', 0)}"
+                )
+                print(
+                    f"Số Vector: {result.get('vector_count', 0)}"
+                )
                 success += 1
 
-            elif result["status"] == "duplicate":
-                duplicate += 1
+            elif result["status"] == "skipped":
+                skipped += 1
 
         except Exception as error:
             print(f"LỖI: {error}")
@@ -55,7 +56,7 @@ def main():
     print("=" * 60)
     print(f"Tổng số PDF: {len(pdf_files)}")
     print(f"Nhập thành công: {success}")
-    print(f"Tài liệu trùng: {duplicate}")
+    print(f"Đã tồn tại, bỏ qua: {skipped}")
     print(f"Thất bại: {failed}")
 
 

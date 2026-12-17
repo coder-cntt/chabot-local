@@ -1,6 +1,13 @@
 
 import hashlib
 from pathlib import Path
+from app.table_extraction.table_extractor import (
+    extract_tables_from_pdf,
+)
+
+from app.table_extraction.table_storage import (
+    save_extracted_tables,
+)
 
 from app.db import (
     initialize_database,
@@ -130,6 +137,12 @@ def ingest_pdf(file_path):
             "message": "Tài liệu đã được lập chỉ mục trước đó."
         }
 
+    # Trích xuất bảng từ PDF có lớp văn bản.
+    # Không sử dụng OCR.
+    extracted_tables = extract_tables_from_pdf(
+        str(path)
+    )
+
     pages_without_text = []
     if existing:
         # Khôi phục quá trình lập chỉ mục bị lỗi hoặc gián đoạn
@@ -167,7 +180,15 @@ def ingest_pdf(file_path):
         )
 
     try:
-        # Qdrant tự gọi Embedding Engine bên trong
+        # Lưu bảng vào SQLite.
+        # Nếu chạy lại tài liệu lỗi, dữ liệu bảng cũ
+        # được thay thế bằng kết quả mới.
+        saved_table_count = save_extracted_tables(
+            document_id,
+            extracted_tables,
+        )
+
+        # Qdrant tự gọi Embedding Engine bên trong.
         vector_store = get_qdrant_store()
 
         vector_count = vector_store.upsert_chunks(
@@ -187,7 +208,8 @@ def ingest_pdf(file_path):
             "vector_count": vector_count,
             "status": "indexed",
             "pages_without_text": pages_without_text,
-            "message": "Lập chỉ mục thành công."
+            "message": "Lập chỉ mục thành công.",
+            "table_count": saved_table_count
         }
 
     except Exception as error:
