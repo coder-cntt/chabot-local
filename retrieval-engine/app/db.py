@@ -89,6 +89,57 @@ def initialize_database():
                 USING fts5(chunk_id UNINDEXED, content)
             """)
 
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS extracted_tables (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                    document_id INTEGER NOT NULL,
+
+                    page_number INTEGER NOT NULL,
+                    table_number INTEGER NOT NULL,
+
+                    bbox_json TEXT,
+
+                    headers_json TEXT NOT NULL,
+                    header_rows_json TEXT NOT NULL,
+                    raw_rows_json TEXT NOT NULL,
+                    rows_json TEXT NOT NULL,
+
+                    header_row_count INTEGER NOT NULL DEFAULT 1,
+                    fill_merged_headers INTEGER NOT NULL DEFAULT 0,
+
+                    column_count INTEGER NOT NULL DEFAULT 0,
+                    row_count INTEGER NOT NULL DEFAULT 0,
+
+                    extracted_at DATETIME
+                        DEFAULT CURRENT_TIMESTAMP,
+
+                    FOREIGN KEY (document_id)
+                        REFERENCES documents(id)
+                        ON DELETE CASCADE,
+
+                    UNIQUE (
+                        document_id,
+                        page_number,
+                        table_number
+                    )
+                )
+            """)
+
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS
+                idx_extracted_tables_document
+                ON extracted_tables(document_id)
+            """)
+
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS
+                idx_extracted_tables_page
+                ON extracted_tables(
+                    document_id,
+                    page_number
+                )
+            """)
     finally:
         conn.close()
 
