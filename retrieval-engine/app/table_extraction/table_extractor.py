@@ -1,3 +1,4 @@
+
 from pathlib import Path
 import fitz
 
@@ -6,18 +7,24 @@ from .table_normalizer import normalize_table
 
 
 def extract_tables_from_pdf(
-    pdf_path: str
+    pdf_path: str,
+    header_row_count: int = 1,
+    fill_merged_headers: bool = False,
 ) -> list[dict]:
     """
-    Trích xuất toàn bộ bảng từ PDF có lớp văn bản.
+    Trích xuất bảng từ PDF có lớp văn bản.
 
-    Kết quả giữ:
-    - Tên file nguồn.
-    - Số trang.
-    - Vị trí bảng.
-    - Tiêu đề cột.
-    - Dữ liệu từng dòng.
+    Giữ lại:
+    - Tên và đường dẫn file nguồn.
+    - Số trang và vị trí bảng.
+    - Tiêu đề đã chuẩn hóa.
+    - Các hàng tiêu đề.
+    - Dữ liệu gốc đã chuẩn hóa.
     - Số hàng và số cột.
+
+    Lưu ý:
+    header_row_count và fill_merged_headers hiện được áp dụng
+    chung cho tất cả bảng trong một lần xử lý PDF.
 
     Không sử dụng OCR.
     """
@@ -34,6 +41,11 @@ def extract_tables_from_pdf(
             "File đầu vào phải có định dạng PDF."
         )
 
+    if header_row_count < 0:
+        raise ValueError(
+            "header_row_count không được âm."
+        )
+
     extracted_tables = []
 
     with fitz.open(str(path)) as document:
@@ -45,7 +57,6 @@ def extract_tables_from_pdf(
 
         for page_index, page in enumerate(document):
 
-            # Không xử lý trang không có văn bản.
             page_text = page.get_text("text")
 
             if not page_text or not page_text.strip():
@@ -61,10 +72,12 @@ def extract_tables_from_pdf(
                     continue
 
                 normalized = normalize_table(
-                    raw_rows
+                    raw_rows,
+                    header_row_count=header_row_count,
+                    fill_merged_headers=fill_merged_headers,
                 )
 
-                if not normalized["headers"]:
+                if normalized["column_count"] == 0:
                     continue
 
                 # Bỏ bảng không có dữ liệu thực chất.
@@ -77,10 +90,17 @@ def extract_tables_from_pdf(
                     "page_number": page_index + 1,
                     "table_number": table_index + 1,
                     "bbox": list(table.bbox),
+
                     "headers": normalized["headers"],
+                    "header_rows": normalized["header_rows"],
+                    "raw_rows": normalized["raw_rows"],
                     "rows": normalized["rows"],
+
                     "column_count": normalized["column_count"],
                     "row_count": normalized["row_count"],
+
+                    "header_row_count": header_row_count,
+                    "fill_merged_headers": fill_merged_headers,
                 })
 
     return extracted_tables

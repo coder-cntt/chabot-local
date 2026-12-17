@@ -2,7 +2,9 @@
 import fitz
 from pathlib import Path
 from app.table_extraction.table_detector import detect_tables
-
+from app.table_extraction.table_extractor import (
+    extract_tables_from_pdf,
+)
 
 def test_detect_table_from_real_pdf(tmp_path):
     pdf_path = tmp_path / "sample_table.pdf"
@@ -74,10 +76,41 @@ def test_detect_table_from_real_pdf(tmp_path):
             if cell
         )
 
-        assert "Đơn vị" in all_text
-        assert "Tiếp nhận" in all_text
-        assert "Đã xử lý" in all_text
+        # Kiểm tra toàn bộ quy trình trích xuất bảng.
+        results = extract_tables_from_pdf(
+            str(pdf_path)
+        )
 
+        assert len(results) >= 1
+
+        table = results[0]
+
+        assert table["document_name"] == "sample_table.pdf"
+        assert table["page_number"] == 1
+        assert table["table_number"] >= 1
+
+        assert table["headers"]
+        assert table["rows"]
+        assert table["column_count"] > 0
+        assert table["row_count"] > 0
+
+        # Kiểm tra dữ liệu tiếng Việt sau chuẩn hóa.
+        extracted_text = " ".join(
+            str(value)
+            for value in (
+                table["headers"]
+                + [
+                    cell
+                    for row in table["rows"]
+                    for cell in row
+                ]
+            )
+            if value
+        )
+
+        assert "Đơn vị" in extracted_text
+        assert "Tiếp nhận" in extracted_text
+        assert "Đã xử lý" in extracted_text
 
 def test_pymupdf_supports_find_tables():
     assert hasattr(fitz.Page, "find_tables"), (
