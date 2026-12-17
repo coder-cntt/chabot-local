@@ -211,19 +211,6 @@ def ingest_pdf(file_path):
         }
 
     except Exception as error:
-        update_document_index_status(
-            document_id,
-            "failed",
-            error_message=str(error)
-        )
-        raise
-
-    except NoExtractableTextError:
-        # PDF mới không có nội dung text:
-        # không tạo document rỗng và không gọi OCR.
-        raise
-
-    except Exception as error:
         if document_id is not None:
             update_document_index_status(
                 document_id,

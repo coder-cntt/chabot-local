@@ -58,11 +58,15 @@ def initialize_database():
 
             migrations = {
                 "file_hash": "TEXT",
-                "index_status": (
-                    "TEXT NOT NULL DEFAULT 'pending'"
-                ),
+                "index_status": "TEXT NOT NULL DEFAULT 'pending'",
                 "error_message": "TEXT",
                 "indexed_at": "DATETIME",
+
+                "table_extraction_status": (
+                    "TEXT NOT NULL DEFAULT 'pending'"
+                ),
+                "table_extraction_error": "TEXT",
+                "tables_extracted_at": "DATETIME",
             }
 
             for column_name, column_type in migrations.items():
@@ -597,6 +601,78 @@ def get_documents_by_ids(document_ids):
             int(row["id"]): dict(row)
             for row in rows
         }
+
+    finally:
+        conn.close()
+
+def update_document_table_extraction_status(
+    document_id,
+    status,
+    error_message=None,
+):
+    if status not in ("pending", "completed", "failed"):
+        raise ValueError(
+            "Trạng thái trích xuất bảng không hợp lệ."
+        )
+
+    conn = get_connection()
+
+    try:
+        with conn:
+            if status == "completed":
+                conn.execute(
+                    """
+                    UPDATE documents
+                    SET table_extraction_status = ?,
+                        table_extraction_error = NULL,
+                        tables_extracted_at = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                    """,
+                    (status, document_id),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE documents
+                    SET table_extraction_status = ?,
+                        table_extraction_error = ?,
+                        tables_extracted_at = NULL
+                    WHERE id = ?
+                    """,
+                    (status, error_message, document_id),
+                )
+    finally:
+        conn.close()
+
+
+def list_documents_for_table_backfill(
+    limit=20,
+    offset=0,
+):
+    if limit <= 0 or offset < 0:
+        raise ValueError("limit hoặc offset không hợp lệ.")
+
+    conn = get_connection()
+
+    try:
+        rows = conn.execute(
+            """
+            SELECT
+                id,
+                filename,
+                file_path,
+                table_extraction_status
+            FROM documents
+            WHERE index_status = 'indexed'
+              AND file_type = 'pdf'
+              AND table_extraction_status = 'pending'
+            ORDER BY id
+            LIMIT ? OFFSET ?
+            """,
+            (limit, offset),
+        ).fetchall()
+
+        return [dict(row) for row in rows]
 
     finally:
         conn.close()

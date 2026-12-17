@@ -48,6 +48,16 @@ def save_extracted_tables(
 
             for table in tables:
                 conn.execute(
+                """
+                UPDATE documents
+                SET table_extraction_status = 'completed',
+                    table_extraction_error = NULL,
+                    tables_extracted_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+                """,
+                (document_id,),
+            )
+                conn.execute(
                     """
                     INSERT INTO extracted_tables (
                         document_id,
