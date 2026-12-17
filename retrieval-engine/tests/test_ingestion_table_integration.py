@@ -1,7 +1,61 @@
-
 from pathlib import Path
-
 import app.ingestion as ingestion
+import pytest
+
+
+def test_ingest_existing_document_marks_failed_when_table_extraction_fails(
+    tmp_path,
+    monkeypatch,
+):
+    pdf_path = tmp_path / "broken_table.pdf"
+    pdf_path.write_bytes(b"fake pdf")
+
+    updated_status = []
+
+    monkeypatch.setattr(
+        ingestion,
+        "calculate_file_hash",
+        lambda path: "existing-hash",
+    )
+
+    monkeypatch.setattr(
+        ingestion,
+        "get_document_by_hash",
+        lambda file_hash: {
+            "id": 20,
+            "index_status": "failed",
+        },
+    )
+
+    def fail_extract_tables(path):
+        raise RuntimeError("Table extraction failed")
+
+    monkeypatch.setattr(
+        ingestion,
+        "extract_tables_from_pdf",
+        fail_extract_tables,
+    )
+
+    monkeypatch.setattr(
+        ingestion,
+        "update_document_index_status",
+        lambda document_id, status, error_message=None:
+            updated_status.append(
+                (document_id, status, error_message)
+            ),
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Table extraction failed",
+    ):
+        ingestion.ingest_pdf(str(pdf_path))
+
+    assert updated_status[0] == (20, "pending", None)
+
+    assert updated_status[1][0] == 20
+    assert updated_status[1][1] == "failed"
+    assert "Table extraction failed" in updated_status[1][2]
 
 
 def test_ingest_pdf_saves_extracted_tables(
@@ -163,3 +217,85 @@ def test_ingest_indexed_document_skips_table_extraction(
 
     assert result["status"] == "skipped"
     assert result["document_id"] == 10
+
+def test_ingest_existing_document_marks_failed_when_table_extraction_fails(
+    tmp_path,
+    monkeypatch,
+):
+    pdf_path = tmp_path / "retry.pdf"
+    pdf_path.write_bytes(b"fake pdf")
+
+    updated_status = []
+
+    monkeypatch.setattr(
+        ingestion,
+        "calculate_file_hash",
+        lambda path: "retry-hash",
+    )
+
+    monkeypatch.setattr(
+        ingestion,
+        "get_document_by_hash",
+        lambda file_hash: {
+            "id": 20,
+            "index_status": "failed",
+        },
+    )
+
+    monkeypatch.setattr(
+        ingestion,
+        "get_chunks_for_document",
+        lambda document_id: [
+            {
+                "id": 1,
+                "document_id": 20,
+                "chunk_index": 0,
+                "content": "Nội dung kiểm tra",
+            }
+        ],
+    )
+
+    def raise_extraction_error(path):
+        raise RuntimeError("Lỗi trích xuất bảng thử nghiệm")
+
+    monkeypatch.setattr(
+        ingestion,
+        "extract_tables_from_pdf",
+        raise_extraction_error,
+    )
+
+    def fake_update_status(
+        document_id,
+        status,
+        error_message=None,
+    ):
+        updated_status.append({
+            "document_id": document_id,
+            "status": status,
+            "error_message": error_message,
+        })
+
+    monkeypatch.setattr(
+        ingestion,
+        "update_document_index_status",
+        fake_update_status,
+    )
+
+    import pytest
+
+    with pytest.raises(
+        RuntimeError,
+        match="Lỗi trích xuất bảng thử nghiệm",
+    ):
+        ingestion.ingest_pdf(str(pdf_path))
+
+    assert [item["status"] for item in updated_status] == [
+        "pending",
+        "failed",
+    ]
+
+    assert updated_status[-1]["document_id"] == 20
+    assert (
+        updated_status[-1]["error_message"]
+        == "Lỗi trích xuất bảng thử nghiệm"
+    )

@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from app.ingestion import ingest_pdf, NoExtractableTextError
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,6 +30,7 @@ def main():
     success = 0
     skipped = 0
     failed = 0
+    no_text = 0
 
     for index, pdf_path in enumerate(pdf_files, start=1):
         print("-" * 60)
@@ -38,7 +40,7 @@ def main():
             result = ingest_pdf(str(pdf_path))
 
             print(f"Trạng thái: {result['status']}")
-            print(f"Document ID: {result['document_id']}")
+            print(f"Document ID: {result.get('document_id', 'N/A')}")
             print(result["message"])
 
             if result["status"] == "indexed":
@@ -53,6 +55,11 @@ def main():
             elif result["status"] == "skipped":
                 skipped += 1
 
+        except NoExtractableTextError as error:
+                    print("BỎ QUA: PDF không có text, không sử dụng OCR.")
+                    print(f"Trang không có text: {error.pages_without_text}")
+                    no_text += 1
+
         except Exception as error:
             print(f"LỖI: {error}")
             failed += 1
@@ -64,6 +71,7 @@ def main():
     print(f"Nhập thành công: {success}")
     print(f"Đã tồn tại, bỏ qua: {skipped}")
     print(f"Thất bại: {failed}")
+    print(f"PDF không có text: {no_text}")
 
 
 if __name__ == "__main__":

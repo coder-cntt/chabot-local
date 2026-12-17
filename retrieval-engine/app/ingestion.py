@@ -103,13 +103,13 @@ def prepare_pdf_chunks(file_path):
 
     return chunks
 
-
 def ingest_pdf(file_path):
     """
     Tiếp nhận một PDF.
 
     - Kiểm tra file trùng bằng SHA256.
     - Lưu document và chunks vào SQLite.
+    - Trích xuất bảng và lưu vào SQLite.
     - Tạo embedding và upsert vào Qdrant.
     - Cập nhật trạng thái index.
     """
@@ -125,8 +125,6 @@ def ingest_pdf(file_path):
         raise ValueError("File phải có định dạng PDF.")
 
     file_hash = calculate_file_hash(path)
-
-    # Kiểm tra tài liệu đã tồn tại chưa
     existing = get_document_by_hash(file_hash)
 
     if existing and existing["index_status"] == "indexed":
@@ -137,34 +135,14 @@ def ingest_pdf(file_path):
             "message": "Tài liệu đã được lập chỉ mục trước đó."
         }
 
-    # Trích xuất bảng từ PDF có lớp văn bản.
-    # Không sử dụng OCR.
-    extracted_tables = extract_tables_from_pdf(
-        str(path)
-    )
-
     pages_without_text = []
+
     if existing:
-        # Khôi phục quá trình lập chỉ mục bị lỗi hoặc gián đoạn
         document_id = existing["id"]
-
-        update_document_index_status(
-            document_id,
-            "pending"
-        )
-
-        chunks_for_qdrant = get_chunks_for_document(
-            document_id
-        )
-
-        if not chunks_for_qdrant:
-            raise ValueError(
-                "Tài liệu đã tồn tại nhưng không có chunks. "
-                "Cần kiểm tra dữ liệu SQLite."
-            )
+        chunks_for_qdrant = None
 
     else:
-        # Xử lý PDF mới
+        # PDF mới: phải có text trước khi tạo document.
         chunks, pages_without_text = (
             prepare_pdf_chunks_with_report(path)
         )
@@ -180,15 +158,35 @@ def ingest_pdf(file_path):
         )
 
     try:
-        # Lưu bảng vào SQLite.
-        # Nếu chạy lại tài liệu lỗi, dữ liệu bảng cũ
-        # được thay thế bằng kết quả mới.
+        # Từ đây, mọi lỗi xử lý tài liệu đã có document_id
+        # đều phải chuyển trạng thái sang failed.
+        update_document_index_status(
+            document_id,
+            "pending"
+        )
+
+        if existing:
+            # Khôi phục tài liệu đã tồn tại nhưng chưa indexed.
+            chunks_for_qdrant = get_chunks_for_document(
+                document_id
+            )
+
+            if not chunks_for_qdrant:
+                raise ValueError(
+                    "Tài liệu đã tồn tại nhưng không có chunks. "
+                    "Cần kiểm tra dữ liệu SQLite."
+                )
+
+        # Trích xuất bảng bên trong try để bắt được lỗi.
+        extracted_tables = extract_tables_from_pdf(
+            str(path)
+        )
+
         saved_table_count = save_extracted_tables(
             document_id,
             extracted_tables,
         )
 
-        # Qdrant tự gọi Embedding Engine bên trong.
         vector_store = get_qdrant_store()
 
         vector_count = vector_store.upsert_chunks(
@@ -218,9 +216,22 @@ def ingest_pdf(file_path):
             "failed",
             error_message=str(error)
         )
-
         raise
 
+    except NoExtractableTextError:
+        # PDF mới không có nội dung text:
+        # không tạo document rỗng và không gọi OCR.
+        raise
+
+    except Exception as error:
+        if document_id is not None:
+            update_document_index_status(
+                document_id,
+                "failed",
+                error_message=str(error)
+            )
+
+        raise
 
 def ingest_pdf_folder(folder_path):
     """
@@ -260,13 +271,15 @@ def ingest_pdf_folder(folder_path):
                 f"Vectors: {result.get('vector_count', 0)}"
             )
 
-
         except NoExtractableTextError as error:
             error_result = {
                 "filename": pdf_path.name,
-                "status": "needs_ocr",
+                "status": "no_text",
                 "pages_without_text": error.pages_without_text,
-                "message": str(error),
+                "message": (
+                    "Không có nội dung text để lập chỉ mục. "
+                    "Tài liệu được bỏ qua vì hệ thống không sử dụng OCR."
+                ),
             }
 
             results.append(error_result)
@@ -287,7 +300,6 @@ def ingest_pdf_folder(folder_path):
 
             print(f"LỖI: {error}")
 
-
     successful = sum(
         1 for item in results
         if item["status"] == "indexed"
@@ -296,6 +308,11 @@ def ingest_pdf_folder(folder_path):
     skipped = sum(
         1 for item in results
         if item["status"] == "skipped"
+    )
+
+    no_text = sum(
+        1 for item in results
+        if item["status"] == "no_text"
     )
 
     failed = sum(
@@ -307,6 +324,7 @@ def ingest_pdf_folder(folder_path):
     print(f"Tổng số PDF: {len(pdf_files)}")
     print(f"Thành công: {successful}")
     print(f"Đã tồn tại, bỏ qua: {skipped}")
+    print(f"Không có text: {no_text}")
     print(f"Thất bại: {failed}")
 
     return results
