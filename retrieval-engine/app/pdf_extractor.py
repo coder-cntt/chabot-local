@@ -1,7 +1,5 @@
-
 from pathlib import Path
-
-import fitz
+import pymupdf
 
 
 def extract_pdf(pdf_path: str) -> list[dict]:
@@ -39,7 +37,7 @@ def extract_pdf(pdf_path: str) -> list[dict]:
 
     pages = []
 
-    with fitz.open(str(path)) as document:
+    with pymupdf.open(str(path)) as document:
 
         if document.is_encrypted:
             raise ValueError(

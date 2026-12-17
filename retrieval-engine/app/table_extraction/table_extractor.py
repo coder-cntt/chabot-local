@@ -1,6 +1,6 @@
 
 from pathlib import Path
-import fitz
+import pymupdf
 
 from .table_detector import detect_tables
 from .table_normalizer import normalize_table
@@ -48,7 +48,7 @@ def extract_tables_from_pdf(
 
     extracted_tables = []
 
-    with fitz.open(str(path)) as document:
+    with pymupdf.open(str(path)) as document:
 
         if document.is_encrypted:
             raise ValueError(

@@ -1,5 +1,5 @@
 
-import fitz
+import pymupdf
 from pathlib import Path
 from app.table_extraction.table_detector import detect_tables
 from app.table_extraction.table_extractor import (
@@ -9,7 +9,7 @@ from app.table_extraction.table_extractor import (
 def test_detect_table_from_real_pdf(tmp_path):
     pdf_path = tmp_path / "sample_table.pdf"
 
-    doc = fitz.open()
+    doc = pymupdf.open()
     page = doc.new_page(width=600, height=400)
     font_path = Path("C:/Windows/Fonts/arial.ttf")
     if not font_path.exists():
@@ -61,7 +61,7 @@ def test_detect_table_from_real_pdf(tmp_path):
     doc.close()
 
     # Mở lại PDF bằng PyMuPDF thực tế.
-    with fitz.open(pdf_path) as pdf:
+    with pymupdf.open(pdf_path) as pdf:
         tables = detect_tables(pdf[0])
 
         assert len(tables) >= 1
@@ -113,6 +113,6 @@ def test_detect_table_from_real_pdf(tmp_path):
         assert "Đã xử lý" in extracted_text
 
 def test_pymupdf_supports_find_tables():
-    assert hasattr(fitz.Page, "find_tables"), (
+    assert hasattr(pymupdf.Page, "find_tables"), (
         "Phiên bản PyMuPDF hiện tại chưa hỗ trợ find_tables()."
     )
