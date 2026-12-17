@@ -177,7 +177,7 @@ def test_ingest_pdf_saves_extracted_tables(
     assert saved_tables[0][0] == 1
     assert saved_tables[0][1] == extracted_tables
 
-    assert updated_status == ["indexed"]
+    assert updated_status == ["pending", "indexed"]
 
 
 def test_ingest_indexed_document_skips_table_extraction(
