@@ -1,4 +1,4 @@
-
+from .repeated_header_filter import filter_repeated_page_headers
 from pathlib import Path
 import pymupdf
 
@@ -80,7 +80,6 @@ def extract_tables_from_pdf(
                 if normalized["column_count"] == 0:
                     continue
 
-                # Bỏ bảng không có dữ liệu thực chất.
                 if normalized["row_count"] == 0:
                     continue
 
@@ -90,6 +89,9 @@ def extract_tables_from_pdf(
                     "page_number": page_index + 1,
                     "table_number": table_index + 1,
                     "bbox": list(table.bbox),
+
+                    "page_width": float(page.rect.width),
+                    "page_height": float(page.rect.height),
 
                     "headers": normalized["headers"],
                     "header_rows": normalized["header_rows"],
@@ -103,4 +105,18 @@ def extract_tables_from_pdf(
                     "fill_merged_headers": fill_merged_headers,
                 })
 
-    return extracted_tables
+    filtered_tables = filter_repeated_page_headers(
+        extracted_tables
+    )
+
+    # Đánh lại số thứ tự bảng trên từng trang.
+    page_counters = {}
+
+    for table in filtered_tables:
+        page_number = table["page_number"]
+        page_counters[page_number] = (
+            page_counters.get(page_number, 0) + 1
+        )
+        table["table_number"] = page_counters[page_number]
+
+    return filtered_tables
