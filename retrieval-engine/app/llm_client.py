@@ -41,6 +41,9 @@ def chat_completion(
         "top_p": LLM_TOP_P,
         "max_tokens": LLM_MAX_TOKENS,
         "stream": False,
+        "chat_template_kwargs": {
+            "enable_thinking": False
+        }
     }
 
     body = json.dumps(
@@ -74,15 +77,31 @@ def chat_completion(
                 "LLM không trả về choices."
             )
 
-        message = choices[0].get("message", {})
-        content = message.get("content", "")
+        message = choices[0].get("message") or {}
 
-        if not content or not content.strip():
-            raise LocalLLMError(
-                "LLM trả về nội dung rỗng."
-            )
+        content = message.get("content")
+        finish_reason = choices[0].get("finish_reason")
+        reasoning = message.get("reasoning_content")
 
-        return content.strip()
+        if isinstance(content, str) and content.strip():
+            return content.strip()
+
+        reasoning_length = (
+            len(reasoning.strip())
+            if isinstance(reasoning, str)
+            else 0
+        )
+
+        usage = response_data.get("usage", {})
+
+        raise LocalLLMError(
+            "LLM không tạo nội dung trả lời. "
+            f"finish_reason={finish_reason}, "
+            f"reasoning_length={reasoning_length}, "
+            f"completion_tokens={usage.get('completion_tokens')}, "
+            f"max_tokens={LLM_MAX_TOKENS}. "
+            "Kiểm tra giới hạn token và chế độ thinking của Qwen3."
+        )
 
     except urllib.error.HTTPError as error:
         detail = error.read().decode(
