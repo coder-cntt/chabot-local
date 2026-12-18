@@ -46,7 +46,6 @@ def backfill_document_tables(batch_size=10):
         for document in documents:
             document_id = document["id"]
             filename = document["filename"]
-            file_path = Path(document["file_path"])
 
             summary["processed"] += 1
 
@@ -56,6 +55,7 @@ def backfill_document_tables(batch_size=10):
             )
 
             try:
+                file_path = Path(document["file_path"])
                 if not file_path.exists():
                     raise FileNotFoundError(
                         f"Không tìm thấy PDF: {file_path}"

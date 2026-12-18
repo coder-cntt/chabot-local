@@ -170,3 +170,21 @@ def test_save_empty_tables_clears_document_tables(
     save_extracted_tables(1, [])
 
     assert get_tables_for_document(1) == []
+    conn = db.get_connection()
+    try:
+        document = conn.execute(
+            """
+            SELECT table_extraction_status,
+                table_extraction_error,
+                tables_extracted_at
+            FROM documents
+            WHERE id = ?
+            """,
+            (1,),
+        ).fetchone()
+
+        assert document["table_extraction_status"] == "completed"
+        assert document["table_extraction_error"] is None
+        assert document["tables_extracted_at"] is not None
+    finally:
+        conn.close()

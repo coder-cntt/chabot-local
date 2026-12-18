@@ -38,6 +38,7 @@ def save_extracted_tables(
                     f"Không tìm thấy document_id={document_id}."
                 )
 
+            
             conn.execute(
                 """
                 DELETE FROM extracted_tables
@@ -47,16 +48,6 @@ def save_extracted_tables(
             )
 
             for table in tables:
-                conn.execute(
-                """
-                UPDATE documents
-                SET table_extraction_status = 'completed',
-                    table_extraction_error = NULL,
-                    tables_extracted_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-                """,
-                (document_id,),
-            )
                 conn.execute(
                     """
                     INSERT INTO extracted_tables (
@@ -105,6 +96,31 @@ def save_extracted_tables(
                         table["row_count"],
                     ),
                 )
+
+            # Cập nhật trạng thái sau khi xử lý toàn bộ bảng.
+            # Kể cả khi tables = [], tài liệu vẫn completed.
+            conn.execute(
+                """
+                UPDATE documents
+                SET table_extraction_status = 'completed',
+                    table_extraction_error = NULL,
+                    tables_extracted_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+                """,
+                (document_id,),
+            )
+
+            # Cập nhật trạng thái kể cả khi không tìm thấy bảng.
+            conn.execute(
+                """
+                UPDATE documents
+                SET table_extraction_status = 'completed',
+                    table_extraction_error = NULL,
+                    tables_extracted_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+                """,
+                (document_id,),
+            )
 
         return len(tables)
 
