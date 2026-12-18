@@ -110,18 +110,6 @@ def save_extracted_tables(
                 (document_id,),
             )
 
-            # Cập nhật trạng thái kể cả khi không tìm thấy bảng.
-            conn.execute(
-                """
-                UPDATE documents
-                SET table_extraction_status = 'completed',
-                    table_extraction_error = NULL,
-                    tables_extracted_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-                """,
-                (document_id,),
-            )
-
         return len(tables)
 
     finally:

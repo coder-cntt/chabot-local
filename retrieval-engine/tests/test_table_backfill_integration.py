@@ -1,6 +1,3 @@
-
-import sqlite3
-
 import pytest
 
 import app.db as db
