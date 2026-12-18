@@ -83,6 +83,21 @@ def chat_completion(
         finish_reason = choices[0].get("finish_reason")
         reasoning = message.get("reasoning_content")
 
+        usage = response_data.get("usage", {})
+
+        print("\n========== LOCAL LLM DEBUG ==========")
+        print("Model:", response_data.get("model"))
+        print("Finish reason:", finish_reason)
+        print("Content type:", type(content).__name__)
+        print("Content length:", len(content) if isinstance(content, str) else None)
+        print(
+            "Reasoning length:",
+            len(reasoning) if isinstance(reasoning, str) else 0
+        )
+        print("Prompt tokens:", usage.get("prompt_tokens"))
+        print("Completion tokens:", usage.get("completion_tokens"))
+        print("=====================================\n")
+
         if isinstance(content, str) and content.strip():
             return content.strip()
 

@@ -1,0 +1,39 @@
+[
+  {
+    "id": "RAG-001",
+    "query": "Câu hỏi về một nội dung có trong PDF thứ nhất",
+    "expected_keywords": [
+      "từ khóa quan trọng thứ nhất",
+      "từ khóa quan trọng thứ hai"
+    ],
+    "expected_sources": [
+      "ten_tai_lieu_1.pdf"
+    ],
+    "min_keyword_hits": 1,
+    "expect_no_context": false,
+    "top_k": 5
+  },
+  {
+    "id": "RAG-002",
+    "query": "Câu hỏi cần tổng hợp thông tin từ nhiều tài liệu",
+    "expected_keywords": [
+      "từ khóa liên quan"
+    ],
+    "expected_sources": [
+      "ten_tai_lieu_1.pdf",
+      "ten_tai_lieu_2.pdf"
+    ],
+    "min_keyword_hits": 1,
+    "expect_no_context": false,
+    "top_k": 5
+  },
+  {
+    "id": "RAG-003",
+    "query": "Một câu hỏi về thông tin hoàn toàn không có trong kho PDF",
+    "expected_keywords": [],
+    "expected_sources": [],
+    "min_keyword_hits": 0,
+    "expect_no_context": true,
+    "top_k": 5
+  }
+]
