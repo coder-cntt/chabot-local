@@ -144,6 +144,136 @@ def initialize_database():
                     page_number
                 )
             """)
+
+
+            # Danh mục các trường dữ liệu chuẩn dùng chung.
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS semantic_fields (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                    canonical_key TEXT NOT NULL UNIQUE,
+                    canonical_name TEXT NOT NULL,
+                    description TEXT,
+
+                    data_type TEXT NOT NULL DEFAULT 'text'
+                        CHECK (
+                            data_type IN (
+                                'text',
+                                'number',
+                                'integer',
+                                'date',
+                                'datetime',
+                                'boolean'
+                            )
+                        ),
+
+                    unit TEXT,
+
+                    aggregation_method TEXT NOT NULL DEFAULT 'none'
+                        CHECK (
+                            aggregation_method IN (
+                                'none',
+                                'sum',
+                                'avg',
+                                'count',
+                                'min',
+                                'max'
+                            )
+                        ),
+
+                    is_active INTEGER NOT NULL DEFAULT 1
+                        CHECK (is_active IN (0, 1)),
+
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+
+            # Lưu kết quả ánh xạ từng cột của bảng PDF.
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS table_column_mappings (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                    extracted_table_id INTEGER NOT NULL,
+
+                    source_column_index INTEGER NOT NULL
+                        CHECK (source_column_index >= 0),
+
+                    source_column_name TEXT NOT NULL,
+
+                    semantic_field_id INTEGER,
+
+                    confidence REAL
+                        CHECK (
+                            confidence IS NULL
+                            OR (
+                                confidence >= 0
+                                AND confidence <= 1
+                            )
+                        ),
+
+                    mapping_method TEXT NOT NULL DEFAULT 'manual'
+                        CHECK (
+                            mapping_method IN (
+                                'rule',
+                                'llm',
+                                'manual'
+                            )
+                        ),
+
+                    status TEXT NOT NULL DEFAULT 'suggested'
+                        CHECK (
+                            status IN (
+                                'suggested',
+                                'approved',
+                                'rejected'
+                            )
+                        ),
+
+                    evidence_json TEXT,
+
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+                    FOREIGN KEY (extracted_table_id)
+                        REFERENCES extracted_tables(id)
+                        ON DELETE CASCADE,
+
+                    FOREIGN KEY (semantic_field_id)
+                        REFERENCES semantic_fields(id)
+                        ON DELETE SET NULL,
+
+                    UNIQUE (
+                        extracted_table_id,
+                        source_column_index
+                    )
+                )
+            """)
+
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS
+                idx_semantic_fields_canonical_key
+                ON semantic_fields(canonical_key)
+            """)
+
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS
+                idx_table_column_mappings_table
+                ON table_column_mappings(extracted_table_id)
+            """)
+
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS
+                idx_table_column_mappings_semantic_field
+                ON table_column_mappings(semantic_field_id)
+            """)
+
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS
+                idx_table_column_mappings_status
+                ON table_column_mappings(status)
+            """)
+
     finally:
         conn.close()
 
