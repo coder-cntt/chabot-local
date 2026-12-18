@@ -250,6 +250,49 @@ def initialize_database():
                 )
             """)
 
+            # Theo dõi trạng thái semantic mapping của từng bảng.
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS semantic_mapping_runs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                    extracted_table_id INTEGER NOT NULL UNIQUE,
+
+                    status TEXT NOT NULL DEFAULT 'pending'
+                        CHECK (
+                            status IN (
+                                'pending',
+                                'processing',
+                                'completed',
+                                'failed'
+                            )
+                        ),
+
+                    total_columns INTEGER NOT NULL DEFAULT 0,
+                    mapped_columns INTEGER NOT NULL DEFAULT 0,
+                    rule_mapped INTEGER NOT NULL DEFAULT 0,
+                    llm_suggested INTEGER NOT NULL DEFAULT 0,
+                    unmapped_columns INTEGER NOT NULL DEFAULT 0,
+
+                    error_message TEXT,
+
+                    started_at DATETIME,
+                    completed_at DATETIME,
+
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+                    FOREIGN KEY (extracted_table_id)
+                        REFERENCES extracted_tables(id)
+                        ON DELETE CASCADE
+                )
+            """)
+
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS
+                idx_semantic_mapping_runs_status
+                ON semantic_mapping_runs(status)
+            """)
+
             conn.execute("""
                 CREATE INDEX IF NOT EXISTS
                 idx_semantic_fields_canonical_key
@@ -272,6 +315,50 @@ def initialize_database():
                 CREATE INDEX IF NOT EXISTS
                 idx_table_column_mappings_status
                 ON table_column_mappings(status)
+            """)
+
+
+            # Theo dõi tiến trình semantic mapping cho từng bảng.
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS semantic_mapping_runs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                    extracted_table_id INTEGER NOT NULL UNIQUE,
+
+                    status TEXT NOT NULL DEFAULT 'pending'
+                        CHECK (
+                            status IN (
+                                'pending',
+                                'processing',
+                                'completed',
+                                'failed'
+                            )
+                        ),
+
+                    total_columns INTEGER NOT NULL DEFAULT 0,
+                    mapped_columns INTEGER NOT NULL DEFAULT 0,
+                    rule_mapped INTEGER NOT NULL DEFAULT 0,
+                    llm_suggested INTEGER NOT NULL DEFAULT 0,
+                    unmapped_columns INTEGER NOT NULL DEFAULT 0,
+
+                    error_message TEXT,
+
+                    started_at DATETIME,
+                    completed_at DATETIME,
+
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+                    FOREIGN KEY (extracted_table_id)
+                        REFERENCES extracted_tables(id)
+                        ON DELETE CASCADE
+                )
+            """)
+
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS
+                idx_semantic_mapping_runs_status
+                ON semantic_mapping_runs(status)
             """)
 
     finally:
