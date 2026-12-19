@@ -69,6 +69,9 @@ def retrieve(
             "vector_rank": item["vector_rank"],
             "keyword_rank": item["keyword_rank"],
             "content": content,
+            "cosine_score": item.get("cosine_score"),
+            "keyword_rank_score": item.get("keyword_rank_score"),
+            "retrieval_methods": item.get("retrieval_methods", [])
         })
 
     return {
@@ -97,6 +100,17 @@ def print_retrieval_result(result):
         print(
             f"RRF Score: "
             f"{source['retrieval_score']:.6f}"
+        )
+        print(
+            f"Cosine score: {source['cosine_score']}"
+        )
+
+        print(
+            f"Keyword BM25: {source['keyword_rank_score']}"
+        )
+
+        print(
+            f"Retrieval methods: {source['retrieval_methods']}"
         )
         print(
             f"Vector rank: {source['vector_rank']} "

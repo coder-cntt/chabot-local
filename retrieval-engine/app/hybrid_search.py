@@ -72,6 +72,7 @@ def search_keyword(query, limit=KEYWORD_TOP_K):
         conn.close()
 
 
+
 def reciprocal_rank_fusion(
     vector_results,
     keyword_results,
@@ -79,7 +80,10 @@ def reciprocal_rank_fusion(
     rrf_k=RRF_K,
 ):
     """
-    Kết hợp hai danh sách kết quả bằng Reciprocal Rank Fusion.
+    Kết hợp Semantic Search và Keyword Search bằng RRF.
+
+    Bảo toàn cosine score để phục vụ đánh giá relevance.
+    Cosine score không tham gia trực tiếp vào công thức RRF.
     """
 
     scores = {}
@@ -91,10 +95,16 @@ def reciprocal_rank_fusion(
             "chunk_id": chunk_id,
             "vector_rank": None,
             "keyword_rank": None,
+            "cosine_score": None,
+            "keyword_rank_score": None,
             "retrieval_score": 0.0,
         })
 
         scores[chunk_id]["vector_rank"] = rank
+        scores[chunk_id]["cosine_score"] = float(
+            item["score"]
+        )
+
         scores[chunk_id]["retrieval_score"] += (
             1.0 / (rrf_k + rank)
         )
@@ -106,10 +116,16 @@ def reciprocal_rank_fusion(
             "chunk_id": chunk_id,
             "vector_rank": None,
             "keyword_rank": None,
+            "cosine_score": None,
+            "keyword_rank_score": None,
             "retrieval_score": 0.0,
         })
 
         scores[chunk_id]["keyword_rank"] = rank
+        scores[chunk_id]["keyword_rank_score"] = float(
+            item["rank_score"]
+        )
+
         scores[chunk_id]["retrieval_score"] += (
             1.0 / (rrf_k + rank)
         )
@@ -181,12 +197,31 @@ def hybrid_search(
         if not chunk:
             continue
 
+
         results.append({
             **chunk,
             "chunk_id": int(chunk["id"]),
+
+            # Thứ hạng tìm kiếm
             "vector_rank": item["vector_rank"],
             "keyword_rank": item["keyword_rank"],
+
+            # Điểm đánh giá riêng từng phương pháp
+            "cosine_score": item["cosine_score"],
+            "keyword_rank_score": item["keyword_rank_score"],
+
+            # Điểm kết hợp RRF
             "retrieval_score": item["retrieval_score"],
+
+            # Thông tin chẩn đoán
+            "retrieval_methods": [
+                method
+                for method, rank in (
+                    ("vector", item["vector_rank"]),
+                    ("keyword", item["keyword_rank"]),
+                )
+                if rank is not None
+            ],
         })
 
     return results

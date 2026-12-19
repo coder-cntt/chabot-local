@@ -1,13 +1,13 @@
 [
   {
     "id": "RAG-001",
-    "query": "Câu hỏi về một nội dung có trong PDF thứ nhất",
+    "query": "Nêu tên các học phần bắt buộc của học phần Công nghệ thông tin",
     "expected_keywords": [
-      "từ khóa quan trọng thứ nhất",
-      "từ khóa quan trọng thứ hai"
+      "học phần",
+      "bắt buộc"
     ],
     "expected_sources": [
-      "ten_tai_lieu_1.pdf"
+      "Public009.pdf"
     ],
     "min_keyword_hits": 1,
     "expect_no_context": false,
@@ -15,13 +15,13 @@
   },
   {
     "id": "RAG-002",
-    "query": "Câu hỏi cần tổng hợp thông tin từ nhiều tài liệu",
+    "query": "Sự khác biệt khi dùng mô hình CNN khi thực hiện feature extraction bằng ConvNet và dùng CNN trong phân tích ảnh y tế.",
     "expected_keywords": [
-      "từ khóa liên quan"
+      "CNN"
     ],
     "expected_sources": [
-      "ten_tai_lieu_1.pdf",
-      "ten_tai_lieu_2.pdf"
+      "Public079.pdf",
+      "Public045.pdf"
     ],
     "min_keyword_hits": 1,
     "expect_no_context": false,
@@ -29,7 +29,7 @@
   },
   {
     "id": "RAG-003",
-    "query": "Một câu hỏi về thông tin hoàn toàn không có trong kho PDF",
+    "query": "Tình huống DOGSO trong bóng đá theo IFAB là gì? Các hình phạt tương ứng khi phạm lỗi DOGSO?",
     "expected_keywords": [],
     "expected_sources": [],
     "min_keyword_hits": 0,
