@@ -63,5 +63,7 @@ LLM_MAX_TOKENS = 1600
 # Dùng mức vừa phải để phù hợp context window 4096.
 RAG_TOP_K = 5
 RAG_MAX_CONTEXT_CHARS = 4500
-
+# Ngưỡng cosine thử nghiệm cho relevance gate.
+# Cần hiệu chỉnh thêm bằng bộ dữ liệu đánh giá thực tế.
+RAG_MIN_COSINE_SCORE = 0.83
 LLM_TIMEOUT_SECONDS = 300

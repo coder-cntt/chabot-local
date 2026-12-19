@@ -1,9 +1,13 @@
-
+import math
 from app.retrieval_service import retrieve
 from app.llm_client import chat_completion
 from app.db import get_documents_by_ids
 from app.config import RAG_TOP_K, RAG_MAX_CONTEXT_CHARS
-
+from app.config import (
+    RAG_TOP_K,
+    RAG_MAX_CONTEXT_CHARS,
+    RAG_MIN_COSINE_SCORE,
+)
 
 SYSTEM_PROMPT = """
 Bạn là trợ lý AI chuyên trả lời câu hỏi
@@ -46,6 +50,67 @@ ví dụ [Nguồn 1].
 Nếu không đủ dữ liệu, hãy nói rõ giới hạn của thông tin hiện có.
 """
 
+def evaluate_relevance(
+    sources,
+    min_cosine_score=RAG_MIN_COSINE_SCORE,
+):
+    """
+    Đánh giá mức độ liên quan dựa trên kết quả vector search.
+
+    Không xem keyword-only hoặc RRF score là bằng chứng
+    đủ để kết luận tài liệu có liên quan.
+    """
+
+    if not sources:
+        return {
+            "is_relevant": False,
+            "reason": "no_sources",
+            "max_cosine_score": None,
+            "threshold": min_cosine_score,
+            "vector_source_count": 0,
+        }
+
+    vector_scores = []
+
+    for source in sources:
+        # Chỉ xét nguồn thực sự có thứ hạng vector.
+        if source.get("vector_rank") is None:
+            continue
+
+        raw_score = source.get("cosine_score")
+
+        try:
+            score = float(raw_score)
+        except (TypeError, ValueError):
+            continue
+
+        if math.isfinite(score):
+            vector_scores.append(score)
+
+    if not vector_scores:
+        return {
+            "is_relevant": False,
+            "reason": "no_vector_evidence",
+            "max_cosine_score": None,
+            "threshold": min_cosine_score,
+            "vector_source_count": 0,
+        }
+
+    max_score = max(vector_scores)
+
+    is_relevant = max_score >= min_cosine_score
+
+    return {
+        "is_relevant": is_relevant,
+        "reason": (
+            "semantic_match"
+            if is_relevant
+            else "weak_semantic_match"
+        ),
+        "max_cosine_score": max_score,
+        "threshold": min_cosine_score,
+        "vector_source_count": len(vector_scores),
+    }
 
 def build_document_references(sources):
     """
@@ -132,6 +197,22 @@ def ask_rag(query, top_k=RAG_TOP_K):
             "retrieval_count": 0,
             "status": "no_context"
         }
+    
+    relevance = evaluate_relevance(sources)
+
+    if not relevance["is_relevant"]:
+        return {
+            "query": query,
+            "answer": (
+                "Tôi chưa tìm thấy tài liệu đủ liên quan để trả lời "
+                "câu hỏi này. Vui lòng thử diễn đạt lại câu hỏi "
+                "hoặc bổ sung tài liệu phù hợp."
+            ),
+            "sources": [],
+            "documents": [],
+            "retrieval_count": 0,
+            "status": "no_context"
+        }    
 
     # Lấy tên tài liệu trực tiếp từ SQLite.
     documents, sources = build_document_references(sources)
