@@ -7,7 +7,7 @@
       "bắt buộc"
     ],
     "expected_sources": [
-      "Public009.pdf"
+      "38c089e8c00cc524_Public009.pdf"
     ],
     "min_keyword_hits": 1,
     "expect_no_context": false,
@@ -20,8 +20,8 @@
       "CNN"
     ],
     "expected_sources": [
-      "Public079.pdf",
-      "Public045.pdf"
+      "717120b473588564_Public079.pdf",
+      "e262a7645ec86a5e_Public045.pdf"
     ],
     "min_keyword_hits": 1,
     "expect_no_context": false,

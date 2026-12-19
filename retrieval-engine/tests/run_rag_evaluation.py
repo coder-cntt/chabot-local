@@ -124,8 +124,26 @@ def evaluate_case(case):
             {
                 "filename": source.get("filename"),
                 "page_number": source.get("page_number"),
+
+                # Điểm kết hợp RRF
                 "retrieval_score": source.get(
                     "retrieval_score"
+                ),
+
+                # Điểm riêng của từng phương pháp
+                "cosine_score": source.get(
+                    "cosine_score"
+                ),
+                "keyword_rank_score": source.get(
+                    "keyword_rank_score"
+                ),
+
+                # Thứ hạng và phương pháp truy xuất
+                "vector_rank": source.get("vector_rank"),
+                "keyword_rank": source.get("keyword_rank"),
+                "retrieval_methods": source.get(
+                    "retrieval_methods",
+                    [],
                 ),
             }
             for source in sources
@@ -176,11 +194,32 @@ def main():
             print(result["answer"])
 
             print("\nRetrieved sources:")
+
             for source in result["sources"]:
                 print(
                     f"- {source['filename']} "
-                    f"| Page: {source['page_number']} "
-                    f"| Score: {source['retrieval_score']}"
+                    f"| Page: {source['page_number']}"
+                )
+
+                print(
+                    f"  RRF: {source['retrieval_score']}"
+                )
+
+                print(
+                    f"  Cosine: {source['cosine_score']}"
+                )
+
+                print(
+                    f"  BM25: {source['keyword_rank_score']}"
+                )
+
+                print(
+                    f"  Vector rank: {source['vector_rank']}"
+                    f" | Keyword rank: {source['keyword_rank']}"
+                )
+
+                print(
+                    f"  Methods: {source['retrieval_methods']}"
                 )
 
         except Exception as error:
